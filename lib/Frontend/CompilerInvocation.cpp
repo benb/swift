@@ -2139,9 +2139,12 @@ static bool ParseClangImporterArgs(ClangImporterOptions &Opts, ArgList &Args,
   if (const Arg *A = Args.getLastArg(OPT_index_store_path))
     Opts.IndexStorePath = A->getValue();
 
+  bool hasWorkingDirectoryOpt = false;
+
   for (const Arg *A : Args.filtered(OPT_Xcc)) {
     StringRef clangArg = A->getValue();
     if (clangArg.consume_front("-working-directory")) {
+      hasWorkingDirectoryOpt = true;
       if (!clangArg.empty() && clangArg.front() != '=') {
         // Have an old -working-directory<path> argument. Convert it into
         // two separate arguments as Clang no longer supports that format.
@@ -2274,10 +2277,10 @@ static bool ParseClangImporterArgs(ClangImporterOptions &Opts, ArgList &Args,
     Opts.ExtraArgs.push_back("-ffile-compilation-dir=" + Val);
   }
 
-  if (!workingDirectory.empty()) {
-    // Provide a working directory to Clang as well if there are any -Xcc
-    // options, in case some of them are search-related. But do it at the
-    // beginning, so that an explicit -Xcc -working-directory will win.
+  if (!workingDirectory.empty() && !hasWorkingDirectoryOpt) {
+    // If no -Xcc -working-directory option is provided, then
+    // provide a working directory to Clang, in case some -Xcc
+    // options are search-related.
     Opts.ExtraArgs.insert(Opts.ExtraArgs.begin(),
                           {"-working-directory", workingDirectory.str()});
   }
